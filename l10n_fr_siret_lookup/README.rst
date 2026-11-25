@@ -21,21 +21,21 @@ SIRET Lookup
     :target: http://www.gnu.org/licenses/agpl-3.0-standalone.html
     :alt: License: AGPL-3
 .. |badge3| image:: https://img.shields.io/badge/github-OCA%2Fl10n--france-lightgray.png?logo=github
-    :target: https://github.com/OCA/l10n-france/tree/18.0/l10n_fr_siret_lookup
+    :target: https://github.com/OCA/l10n-france/tree/20.0/l10n_fr_siret_lookup
     :alt: OCA/l10n-france
 .. |badge4| image:: https://img.shields.io/badge/weblate-Translate%20me-F47D42.png
-    :target: https://translation.odoo-community.org/projects/l10n-france-18-0/l10n-france-18-0-l10n_fr_siret_lookup
+    :target: https://translation.odoo-community.org/projects/l10n-france-20-0/l10n-france-20-0-l10n_fr_siret_lookup
     :alt: Translate me on Weblate
 .. |badge5| image:: https://img.shields.io/badge/runboat-Try%20me-875A7B.png
-    :target: https://runboat.odoo-community.org/builds?repo=OCA/l10n-france&target_branch=18.0
+    :target: https://runboat.odoo-community.org/builds?repo=OCA/l10n-france&target_branch=20.0
     :alt: Try me on Runboat
 
 |badge1| |badge2| |badge3| |badge4| |badge5|
 
 This modules updates partner fields via the SIRENE database
-<`https://data.opendatasoft.com\\> <https://data.opendatasoft.com\>>`__.
-It uses the dataset *economicref-france-sirene-v3* of opendatasoft
-<`https://public.opendatasoft.com/explore/dataset/economicref-france-sirene-v3/information/\\> <https://public.opendatasoft.com/explore/dataset/economicref-france-sirene-v3/information/\>>`__.
+<https://data.opendatasoft.com>. It uses the dataset
+*economicref-france-sirene-v3* of opendatasoft
+<https://public.opendatasoft.com/explore/dataset/economicref-france-sirene-v3/information/>.
 
 It computes a theorical VAT number from the SIREN and then checks the
 validity of the VAT number (depending on configuration) on
@@ -79,7 +79,7 @@ You can use this module without configuration.
 However 2 configuration parameter can be adjusted in *Invoicing* >
 Configuration > Settings :
 
-- **Verify VAT Numbers** (vat_check_vies field from base_vat module):
+- **Verify VAT Numbers** (vat_check_vies field from account module):
   this parameter will define whether you want check computed VAT number
   against EU VIES validation service
 - **Force VAT Numbers during SIRET Lookups if VIES check times out or is
@@ -116,7 +116,7 @@ Bug Tracker
 Bugs are tracked on `GitHub Issues <https://github.com/OCA/l10n-france/issues>`_.
 In case of trouble, please check there if your issue has already been reported.
 If you spotted it first, help us to smash it by providing a detailed and welcomed
-`feedback <https://github.com/OCA/l10n-france/issues/new?body=module:%20l10n_fr_siret_lookup%0Aversion:%2018.0%0A%0A**Steps%20to%20reproduce**%0A-%20...%0A%0A**Current%20behavior**%0A%0A**Expected%20behavior**>`_.
+`feedback <https://github.com/OCA/l10n-france/issues/new?body=module:%20l10n_fr_siret_lookup%0Aversion:%2020.0%0A%0A**Steps%20to%20reproduce**%0A-%20...%0A%0A**Current%20behavior**%0A%0A**Expected%20behavior**>`_.
 
 Do not contact contributors directly about support or help with technical issues.
 
@@ -167,6 +167,6 @@ Current `maintainers <https://odoo-community.org/page/maintainer-role>`__:
 
 |maintainer-remi-filament| |maintainer-alexis-via| 
 
-This module is part of the `OCA/l10n-france <https://github.com/OCA/l10n-france/tree/18.0/l10n_fr_siret_lookup>`_ project on GitHub.
+This module is part of the `OCA/l10n-france <https://github.com/OCA/l10n-france/tree/20.0/l10n_fr_siret_lookup>`_ project on GitHub.
 
 You are welcome to contribute. To learn how please visit https://odoo-community.org/page/Contribute.

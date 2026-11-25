@@ -91,7 +91,8 @@ class ResPartner(models.Model):
                     raise UserError(
                         self.env._(
                             "The webservice data.opendatasoft.com "
-                            f"returned an HTTP error code {res.status_code}."
+                            "returned an HTTP error code %s.",
+                            res.status_code,
                         )
                     )
         except Exception as e:
@@ -101,7 +102,8 @@ class ResPartner(models.Model):
                     self.env._(
                         "Failure in the request on data.opendatasoft.com "
                         "to create or update partner from SIREN or SIRET. "
-                        f"Technical error: {e}."
+                        "Technical error: %s.",
+                        e,
                     )
                 ) from e
         return False
@@ -114,13 +116,23 @@ class ResPartner(models.Model):
                 return res
             if exclude_dead and raw_record.get("datefermetureetablissement"):
                 return res
+            siren = raw_record.get("siren") and str(raw_record["siren"]) or False
+            nic = raw_record.get("nic")
             res = {
                 "name": raw_record.get("denominationunitelegale")
                 or raw_record.get("l1_adressage_unitelegale"),
                 "street": raw_record.get("adresseetablissement"),
                 "city": raw_record.get("libellecommuneetablissement"),
-                "siren": raw_record.get("siren") and str(raw_record["siren"]) or False,
-                "nic": raw_record.get("nic"),
+                # [MIG]: SIREN/SIRET are stored in additional_identifiers since 19.0
+                # (the inverse of l10n_fr_siren/l10n_fr_siret is not run in onchange)
+                "additional_identifiers": {
+                    key: value
+                    for key, value in {
+                        "FR_SIREN": siren,
+                        "FR_SIRET": siren and nic and siren + nic,
+                    }.items()
+                    if value
+                },
             }
             # In feb 2022, they changed codepostaletablissement and
             # codedepartementetablissement from string to integer
@@ -140,8 +152,8 @@ class ResPartner(models.Model):
             fr_lang = self.env["res.lang"].search([("code", "=", "fr_FR")])
             if fr_lang:
                 res["lang"] = "fr_FR"
-            if res.get("siren"):
-                vat, vies_valid = self._siren2vat_vies(res["siren"])
+            if siren:
+                vat, vies_valid = self._siren2vat_vies(siren)
                 res["vat"] = vat
                 res["vies_valid"] = vies_valid
         return res
@@ -199,7 +211,7 @@ class ResPartner(models.Model):
             logger.warning(f"VIES query failed: {e}")
             if not self.env.company.vat_check_vies and raise_if_fail:
                 raise UserError(
-                    self.env._(f"Failed to query VIES.\nTechnical error: {e}.")
+                    self.env._("Failed to query VIES.\nTechnical error: %s.", e)
                 ) from e
             # If exception is raised but we still want to force computed value
             # We return vat number and vies_valid = False
@@ -230,7 +242,7 @@ class ResPartner(models.Model):
             vals = self._opendatasoft_get_first_result(
                 f"siren:{siren} AND etablissementsiege:oui",
             )
-            if vals and vals.get("siren") == siren:
+            if vals and vals["additional_identifiers"].get("FR_SIREN") == siren:
                 return vals
         return False
 
@@ -238,52 +250,47 @@ class ResPartner(models.Model):
     def _opendatasoft_get_from_siret(self, siret):
         if siret and siret_is_valid(siret):
             vals = self._opendatasoft_get_first_result(f"siret:{siret}")
-            if vals and vals.get("siren") and vals.get("nic"):
-                vals_siret = vals["siren"] + vals["nic"]
-                if vals_siret == siret:
-                    return vals
+            if vals and vals["additional_identifiers"].get("FR_SIRET") == siret:
+                return vals
         return False
 
-    @api.onchange("siren")
+    def _siret_lookup_update(self, vals):
+        # keep the other identifiers (EAN_GLN...) already typed by the user
+        if "additional_identifiers" in vals:
+            vals["additional_identifiers"] = {
+                **(self.additional_identifiers or {}),
+                **vals["additional_identifiers"],
+            }
+        self.update(vals)
+
+    # [MIG]: SIREN/SIRET are edited through additional_identifiers since 19.0
+    @api.onchange("additional_identifiers")
     def siren_onchange(self):
+        # [MIG]: is_company is computed from the VAT since 20.0, so it is not checked
         if (
-            self.siren
-            and siren_is_valid(self.siren)
+            self.l10n_fr_siren
+            and siren_is_valid(self.l10n_fr_siren)
             and not self.name
-            and self.is_company
             and not self.parent_id
         ):
-            if self.nic:
+            if self.l10n_fr_siret:
                 # We only execute the query if the full SIRET is OK
                 vals = False
-                if siret_is_valid(self.siren + self.nic):
-                    siret = self.siren + self.nic
+                if siret_is_valid(self.l10n_fr_siret):
+                    siret = self.l10n_fr_siret
                     vals = self._opendatasoft_get_from_siret(siret)
             else:
-                vals = self._opendatasoft_get_from_siren(self.siren)
+                vals = self._opendatasoft_get_from_siren(self.l10n_fr_siren)
             if vals:
-                self.update(vals)
-
-    @api.onchange("siret")
-    def siret_onchange(self):
-        if (
-            self.siret
-            and siret_is_valid(self.siret)
-            and not self.name
-            and self.is_company
-            and not self.parent_id
-        ):
-            vals = self._opendatasoft_get_from_siret(self.siret)
-            if vals:
-                self.update(vals)
+                self._siret_lookup_update(vals)
 
     @api.onchange("vat")
     def vat_onchange(self):
         if (
             self.vat
             and not self.name
-            and not self.siren
-            and not self.siret
+            and not self.l10n_fr_siren
+            and not self.l10n_fr_siret
             and self.is_company
             and not self.parent_id
         ):
@@ -293,17 +300,16 @@ class ResPartner(models.Model):
                 if siren_is_valid(siren):
                     vals = self._opendatasoft_get_from_siren(siren)
                     if vals:
-                        self.update(vals)
+                        self._siret_lookup_update(vals)
 
     @api.onchange("name")
     def siren_siret_vat_in_name_onchange(self):
+        # [MIG]: is_company is computed from the VAT since 20.0, so it is not checked
         if (
             self.name
-            and self.is_company
             and not self.parent_id
-            and not self.siren
-            and not self.nic
-            and not self.siret
+            and not self.l10n_fr_siren
+            and not self.l10n_fr_siret
             and not self.street
             and not self.city
             and not self.zip
@@ -323,4 +329,4 @@ class ResPartner(models.Model):
                 ):
                     vals = self._opendatasoft_get_from_siren(name[4:])
                 if vals:
-                    self.update(vals)
+                    self._siret_lookup_update(vals)

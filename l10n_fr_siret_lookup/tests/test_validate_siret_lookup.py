@@ -13,7 +13,7 @@ class TestStructure(TransactionCase):
     def setUpClass(cls):
         def check_vies(vat_number, timeout=10):
             if cls.vies_timeout:
-                raise Exception("Timeout")
+                raise TimeoutError("Timeout")
             return {"valid": vat_number == "FR58944716448"}
 
         super().setUpClass()
@@ -29,7 +29,6 @@ class TestStructure(TransactionCase):
             "country_id": cls.env.ref("base.fr"),
             "lang": "fr_FR",
             "siret": "94471644800013",
-            "nic": "00013",
             "siren": "944716448",
             "vat": "FR58944716448",
             "vies_valid": True,
@@ -42,7 +41,6 @@ class TestStructure(TransactionCase):
             "country_id": cls.env.ref("base.fr"),
             "lang": "fr_FR",
             "siret": "99151642800018",
-            "nic": "00018",
             "siren": "991516428",
             "vat": "FR64991516428",
             "vies_valid": False,
@@ -54,9 +52,7 @@ class TestStructure(TransactionCase):
         def mock_api_call(
             self, query, raise_if_fail=False, exclude_dead=False, rows=10
         ):
-            if query.startswith("siren:944716448") or query.startswith(
-                "siret:94471644800013"
-            ):
+            if query.startswith(("siren:944716448", "siret:94471644800013")):
                 return {
                     "nhits": 1,
                     "parameters": {
@@ -112,9 +108,7 @@ class TestStructure(TransactionCase):
                         }
                     ],
                 }
-            elif query.startswith("siren:991516428") or query.startswith(
-                "siret:99151642800018"
-            ):
+            elif query.startswith(("siren:991516428", "siret:99151642800018")):
                 return {
                     "nhits": 1,
                     "parameters": {
@@ -184,6 +178,12 @@ class TestStructure(TransactionCase):
                 "_opendatasoft_get_raw_data",
                 mock_api_call,
             ),
+            # [MIG]: vies_valid is computed through IAP by l10n_eu_account_vies
+            patch(
+                "odoo.addons.l10n_eu_account_vies.models.res_partner.ResPartner"
+                "._check_vies_validity_iap",
+                lambda rec: "valid" if rec.vat == "FR58944716448" else "invalid",
+            ),
         ):
             # For each of the 2 partners (one with valid VAT, one with invalid VAT)
             for vals in [self._partner_odoo_fr_vals, self._partner_oca_fr_vals]:
@@ -208,10 +208,14 @@ class TestStructure(TransactionCase):
                             else self.assertNoLogs(level=logging.WARNING)
                         ) as logs,
                     ):
-                        # First we set company type so that name becomes readwrite
-                        partner_form.company_type = "company"
                         # Set the field value in form_input
-                        partner_form[form_input] = vals[field]
+                        # [MIG]: SIREN/SIRET are stored in additional_identifiers
+                        if form_input in ("siren", "siret"):
+                            partner_form.additional_identifiers = {
+                                f"FR_{form_input.upper()}": vals[field]
+                            }
+                        else:
+                            partner_form[form_input] = vals[field]
 
                         # Catch warning on VIES timeout only
                         if self.vies_timeout:
@@ -222,6 +226,15 @@ class TestStructure(TransactionCase):
                         for value in vals:
                             # Compare strings
                             if isinstance(vals[value], str):
+                                # [MIG]: SIREN/SIRET are in additional_identifiers
+                                if value in ("siren", "siret"):
+                                    self.assertEqual(
+                                        partner_form.additional_identifiers.get(
+                                            f"FR_{value.upper()}"
+                                        ),
+                                        vals[value],
+                                    )
+                                    continue
                                 # Specific test for "vat" field
                                 # In any of the following cases "vat" should be false :
                                 # - if we check VIES, VAT is invalid AND no timeout
@@ -253,8 +266,7 @@ class TestStructure(TransactionCase):
                                 self.assertEqual(
                                     partner_form[value],
                                     vals[value],
-                                    f"{value} was detected from {field} "
-                                    "filled in name",
+                                    f"{value} was detected from {field} filled in name",
                                 )
                             # Specific test for vies_valid
                             elif value == "vies_valid":

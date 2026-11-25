@@ -5,14 +5,14 @@
 {
     "name": "SIRET Lookup",
     "summary": "Lookup partner via an API on the SIRENE directory",
-    "version": "18.0.1.0.0",
+    "version": "20.0.1.0.0",
     "category": "Partner",
     "website": "https://github.com/OCA/l10n-france",
     "author": "Le Filament, Akretion, Odoo Community Association (OCA)",
     "maintainers": ["remi-filament", "alexis-via"],
     "license": "AGPL-3",
     "depends": [
-        "base_vat",
+        "l10n_eu_account_vies",
         "l10n_fr_siret",
     ],
     "external_dependencies": {"python": ["requests", "python-stdnum"]},
@@ -20,7 +20,7 @@
         "wizard/fr_siret_lookup_view.xml",
         "views/res_partner.xml",
         "views/res_config_settings_views.xml",
-        "security/ir.model.access.csv",
+        "security/ir.access.csv",
     ],
     "installable": True,
 }

@@ -25,13 +25,14 @@ class FrSiretLookup(models.TransientModel):
             and self.env.context.get("active_model") == "res.partner"
         ):
             partner = self.env["res.partner"].browse(self.env.context["active_id"])
-            if not partner.is_company:
+            # [MIG]: is_company is computed from the VAT since 20.0
+            if partner.parent_id:
                 raise UserError(
                     self.env._(
-                        f"Partner {partner.display_name} is not a company. "
-                        "This action is not relevant."
+                        "Partner %s is a contact of another partner. "
+                        "Run the lookup on its parent company instead.",
+                        partner.display_name,
                     )
-                    % partner.display_name
                 )
             res.update(
                 {
@@ -99,12 +100,12 @@ class FrSiretLookupLine(models.TransientModel):
     _name = "fr.siret.lookup.line"
     _description = "Company Selection"
 
-    wizard_id = fields.Many2one("fr.siret.lookup", string="Wizard", ondelete="cascade")
+    wizard_id = fields.Many2one("fr.siret.lookup", ondelete="cascade")
     name = fields.Char()
     street = fields.Char()
     zip = fields.Char()
     city = fields.Char()
-    country_id = fields.Many2one("res.country", string="Country")
+    country_id = fields.Many2one("res.country")
     legal_type = fields.Char()
     siren = fields.Char("SIREN")
     siret = fields.Char("SIRET")
@@ -126,7 +127,7 @@ class FrSiretLookupLine(models.TransientModel):
             "zip": self.zip,
             "city": self.city,
             "country_id": self.country_id.id or False,
-            "siret": self.siret,
+            "l10n_fr_siret": self.siret,
             "vat": vat,
             "vies_valid": vies_valid,
         }
